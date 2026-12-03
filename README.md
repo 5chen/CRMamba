@@ -18,18 +18,7 @@
   <img src="assets/crmamba-framework.png" width="95%" alt="CRMamba architecture with an asymmetric encoder-decoder, CRSSM, and FSFN">
 </p>
 
-Image restoration relies on local details and degradation cues distributed across the image. In a visual Mamba scan, the current hidden state is formed from the tokens visited so far. **CRMamba** relaxes this restriction by giving regions outside the scan prefix a direct path into the recurrent state update. The model generates frequency evidence from the 2D feature map before serialization and aligns it with the scan positions. Once written into the current state, that evidence can propagate to later positions.
-
-<p align="center">
-  <img src="assets/crmamba-state-formation.png" width="80%" alt="Comparison of scan redesign, feature compensation, readout enhancement, and CRMamba's direct evidence writing">
-  <br>
-  <em>(a) Scan redesign, (b) feature compensation, (c) readout enhancement, and (d) CRMamba's state-transition update.</em>
-</p>
-
-### Key Components
-
-- **Causality-Relaxed State Space Module (CRSSM)** combines the Regional Frequency Evidence Generator (RFEG), which constructs spatially aligned evidence from the 2D feature field, with the Causality-Relaxed State Space Equation (CRSSE), which maps that evidence directly into the hidden-state update.
-- **Frequency-Selective Feed-Forward Network (FSFN)** combines gated local feature transformation with patch-wise frequency filtering to refine textures and structures. CRMamba uses FSFN in the encoder and refinement stages and pairs it with CRSSM in the decoder.
+**CRMamba** relaxes scan-induced causality in image restoration by writing regional frequency evidence directly into the recurrent state update. Its causality-relaxed state space module (CRSSM) generates spatially aligned evidence from the 2D feature map before scan serialization, allowing regions outside the scan prefix to contribute to hidden-state formation. CRMamba uses frequency-selective feed-forward networks (FSFNs) to refine local structures in its asymmetric encoder-decoder.
 
 ## Results
 
@@ -183,30 +172,21 @@ Results are averaged across all 11 degradation categories.
 
 </details>
 
-## Implementation Details
+## Model Variants
 
-### Training Settings
+<details>
+<summary><strong>CRMamba-T, CRMamba-S, CRMamba-B, and CRMamba-L</strong></summary>
 
-All experiments use PyTorch on NVIDIA Tesla A100 80 GB GPUs. Training uses L1 losses in both the spatial and frequency domains.
+The depth tuple `[N1, N2, N3]` gives the number of encoder-decoder levels, the number of basic blocks at each level, and the number of FSFN refinement blocks after decoding, respectively. FLOPs are measured on a `3 × 256 × 256` input.
 
-| Restoration setting | Training duration | Initial learning rate |
-| --- | --- | ---: |
-| Single and composite degradation | Typically 300K iterations | `1e-3` |
-| Three-task all-in-one | 100 epochs | `2e-4` |
-| Five-task all-in-one | 150 epochs | `2e-4` |
+| Variant | Channels | Depth | Params (M) | FLOPs (G) |
+| --- | --- | --- | ---: | ---: |
+| CRMamba-T | `[32, 64, 128, 128, 64, 32, 32]` | `[3, [1, 1, 2], 4]` | 1.32 | 13.86 |
+| CRMamba-S | `[36, 72, 144, 144, 72, 36, 36]` | `[3, [2, 2, 4], 4]` | 2.98 | 26.77 |
+| CRMamba-B | `[48, 96, 192, 192, 96, 48, 48]` | `[3, [3, 3, 6], 4]` | 7.46 | 62.59 |
+| CRMamba-L | `[48, 96, 192, 192, 96, 48, 48]` | `[3, [6, 6, 14], 4]` | 16.32 | 119.24 |
 
-Single- and composite-degradation models use Adam with cosine annealing down to `1e-7`. Both all-in-one settings use `128 × 128` patches, a batch size of 32, and random horizontal and vertical flips.
-
-### Model Variants
-
-All four variants use three encoder-decoder levels. Block counts are listed per resolution level, and refinement blocks are applied after decoding. FLOPs are measured on a `3 × 256 × 256` input.
-
-| Variant | Channel widths | Blocks per level | Refinement blocks | Params (M) | FLOPs (G) |
-| --- | --- | --- | ---: | ---: | ---: |
-| CRMamba-T | `[32, 64, 128, 128, 64, 32, 32]` | `[1, 1, 2]` | 4 | 1.32 | 13.86 |
-| CRMamba-S | `[36, 72, 144, 144, 72, 36, 36]` | `[2, 2, 4]` | 4 | 2.98 | 26.77 |
-| CRMamba-B | `[48, 96, 192, 192, 96, 48, 48]` | `[3, 3, 6]` | 4 | 7.46 | 62.59 |
-| CRMamba-L | `[48, 96, 192, 192, 96, 48, 48]` | `[6, 6, 14]` | 4 | 16.32 | 119.24 |
+</details>
 
 ## Citation
 
@@ -222,4 +202,4 @@ All four variants use three encoder-decoder levels. Block counts are listed per 
 
 ## Acknowledgments
 
-We thank Yuning Cui, Wenqi Ren, and Alois Knoll for releasing the [BioIR codebase](https://github.com/c-yn/BioIR), which our implementation builds on.
+Our implementation builds on [BioIR](https://github.com/c-yn/BioIR). We thank the authors for sharing their work.
