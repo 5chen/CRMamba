@@ -125,16 +125,16 @@ Results are averaged across dehazing, deraining, denoising, deblurring, and low-
 <details>
 <summary><strong>Three-Task All-in-One Restoration</strong></summary>
 
-Results are averaged across the five test conditions for dehazing, deraining, and denoising.
+One model handles dehazing on SOTS, deraining on Rain100L, and Gaussian denoising on BSD68 at three noise levels. Each result cell shows PSNR / SSIM. The average gives equal weight to the five test conditions.
 
-| Method | Avg. PSNR | Avg. SSIM | Params (M) |
-| --- | ---: | ---: | ---: |
-| PromptIR | 32.06 | 0.913 | 36 |
-| StarIR-B | 32.67 | 0.920 | 9 |
-| AdaIR | 32.69 | 0.918 | 29 |
-| VLU-Net | 32.70 | 0.919 | 35 |
-| MoCE-IR | 32.73 | 0.917 | 25 |
-| **CRMamba-L (Ours)** | 32.74 | 0.919 | 16 |
+| Method | SOTS | Rain100L | BSD68 (σ = 15) | BSD68 (σ = 25) | BSD68 (σ = 50) | Average | Params (M) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| PromptIR | 30.58 / 0.974 | 36.37 / 0.972 | 33.98 / 0.933 | 31.31 / 0.888 | 28.06 / 0.799 | 32.06 / 0.913 | 36 |
+| StarIR-B | 30.89 / 0.979 | 38.50 / 0.984 | 34.17 / 0.936 | 31.51 / 0.893 | 28.26 / 0.806 | 32.67 / 0.920 | 9 |
+| AdaIR | 31.06 / 0.980 | 38.64 / 0.983 | 34.12 / 0.935 | 31.45 / 0.892 | 28.19 / 0.802 | 32.69 / 0.918 | 29 |
+| VLU-Net | 30.71 / 0.980 | 38.93 / 0.984 | 34.13 / 0.935 | 31.48 / 0.892 | 28.23 / 0.804 | 32.70 / 0.919 | 35 |
+| MoCE-IR | 31.34 / 0.979 | 38.57 / 0.984 | 34.11 / 0.932 | 31.45 / 0.888 | 28.18 / 0.800 | 32.73 / 0.917 | 25 |
+| **CRMamba-L (Ours)** | 31.43 / 0.978 | 38.51 / 0.984 | 34.03 / 0.935 | 31.45 / 0.892 | 28.27 / 0.806 | 32.74 / 0.919 | 16 |
 
 </details>
 
@@ -183,6 +183,31 @@ Results are averaged across all 11 degradation categories.
 
 </details>
 
+## Implementation Details
+
+### Training Settings
+
+All experiments use PyTorch on NVIDIA Tesla A100 80 GB GPUs. Training uses L1 losses in both the spatial and frequency domains.
+
+| Restoration setting | Training duration | Initial learning rate |
+| --- | --- | ---: |
+| Single and composite degradation | Typically 300K iterations | `1e-3` |
+| Three-task all-in-one | 100 epochs | `2e-4` |
+| Five-task all-in-one | 150 epochs | `2e-4` |
+
+Single- and composite-degradation models use Adam with cosine annealing down to `1e-7`. Both all-in-one settings use `128 × 128` patches, a batch size of 32, and random horizontal and vertical flips.
+
+### Model Variants
+
+All four variants use three encoder-decoder levels. Block counts are listed per resolution level, and refinement blocks are applied after decoding. FLOPs are measured on a `3 × 256 × 256` input.
+
+| Variant | Channel widths | Blocks per level | Refinement blocks | Params (M) | FLOPs (G) |
+| --- | --- | --- | ---: | ---: | ---: |
+| CRMamba-T | `[32, 64, 128, 128, 64, 32, 32]` | `[1, 1, 2]` | 4 | 1.32 | 13.86 |
+| CRMamba-S | `[36, 72, 144, 144, 72, 36, 36]` | `[2, 2, 4]` | 4 | 2.98 | 26.77 |
+| CRMamba-B | `[48, 96, 192, 192, 96, 48, 48]` | `[3, 3, 6]` | 4 | 7.46 | 62.59 |
+| CRMamba-L | `[48, 96, 192, 192, 96, 48, 48]` | `[6, 6, 14]` | 4 | 16.32 | 119.24 |
+
 ## Citation
 
 ```bibtex
@@ -197,4 +222,4 @@ Results are averaged across all 11 degradation categories.
 
 ## Acknowledgments
 
-This work was supported by the National Natural Science Foundation of China under Grants 62576350 and 625B2180.
+We thank Yuning Cui, Wenqi Ren, and Alois Knoll for releasing the [BioIR codebase](https://github.com/c-yn/BioIR), which our implementation builds on.
